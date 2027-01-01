@@ -1832,16 +1832,25 @@
 				advanceTimer = null;
 			}
 
-			function startRemeasurement(type, key, test, result) {
-				const derivedKeys = type === 'quick'
-					? Object.entries(state.detailResults)
-						.filter(([, detail]) => Number(detail.anchorFrequency) === Number(test.frequency) && Number(detail.inputDb) === Number(test.inputDb))
-						.map(([detailResultKey]) => detailResultKey)
-					: [];
+			function belongsToTest(detail, test) {
+				return Number(detail?.anchorFrequency) === Number(test.frequency) && Number(detail.inputDb) === Number(test.inputDb);
+			}
+
+			function relatedDetailKeys(type, test) {
+				if (type !== 'quick') return [];
+				return Object.keys(state.detailResults).filter((key) => belongsToTest(state.detailResults[key], test));
+			}
+
+			function confirmReplacement(result, derivedKeys, question) {
 				const affected = [];
-				if (Number.isFinite(result.balanceDb)) affected.push('dB差の目安');
+				if (Number.isFinite(result?.balanceDb)) affected.push('dB差の目安');
 				if (derivedKeys.length) affected.push(`周辺の詳細結果 ${derivedKeys.length}件`);
-				if (affected.length && !confirm(`新しい回答を保存すると、この項目の${affected.join('と')}を削除します。測り直しますか？`)) return;
+				return !affected.length || confirm(`新しい回答を保存すると、この項目の${affected.join('と')}を削除します。${question}`);
+			}
+
+			function startRemeasurement(type, key, test, result) {
+				const derivedKeys = relatedDetailKeys(type, test);
+				if (!confirmReplacement(result, derivedKeys, '測り直しますか？')) return;
 
 				clearAdvanceTimer();
 				AudioEngine.stop();
@@ -2059,19 +2068,18 @@
 				const results = activeResults();
 				const key = activeTestKey(test);
 				const retryTarget = state.retryTarget;
-				let remeasured = false;
-				if (retryTarget?.type === state.mode && retryTarget.key === key) {
-					if (state.mode === 'quick') {
-						retryTarget.derivedKeys.forEach((detailResultKey) => delete state.detailResults[detailResultKey]);
-						if (Number(state.detailSession?.anchorFrequency) === Number(test.frequency) && Number(state.detailSession?.inputDb) === Number(test.inputDb)) {
-							state.detailSession = null;
-						}
-					}
-					state.retryTarget = null;
-					remeasured = true;
-				}
+				const remeasured = retryTarget?.type === state.mode && retryTarget.key === key;
 				// 順送りで同じ回答を選び直したときは、保存済みの dB 差を残す。
 				if (remeasured || results[key]?.rating !== rating) {
+					const derivedKeys = remeasured ? retryTarget.derivedKeys : relatedDetailKeys(state.mode, test);
+					if (!remeasured && !confirmReplacement(results[key], derivedKeys, '回答を変更しますか？')) return;
+					derivedKeys.forEach((detailKey) => delete state.detailResults[detailKey]);
+					if (state.mode === 'quick' && belongsToTest(state.detailSession, test)) state.detailSession = null;
+					if (state.balanceTarget?.key === key || derivedKeys.includes(state.balanceTarget?.key)) {
+						state.balanceTarget = null;
+						$('#balancePanel').hidden = true;
+					}
+					if (remeasured) state.retryTarget = null;
 					results[key] = state.mode === 'detail'
 						? { rating, anchorFrequency: test.anchorFrequency, inputDb: test.inputDb, frequency: test.frequency }
 						: { rating };
@@ -2204,11 +2212,10 @@
 				const title = root.querySelector('.memo-preview-header h3');
 				if (!title) return '';
 				const lines = [title.textContent, root.querySelector('.memo-preview-header p').textContent.replace(/^最終更新\s*/, '最終更新：')];
-				const indent = (text) => text.trim().replace(/\r?\n/g, '\n  ');
 				root.querySelectorAll('.memo-section').forEach((section) => {
 					lines.push('', `【${section.querySelector('.memo-section-title').textContent}】`);
 					section.querySelectorAll('.memo-context-item').forEach((item) => {
-						lines.push(`${item.querySelector('small').textContent}：${indent(item.querySelector('strong').textContent)}`);
+						lines.push(`${item.querySelector('small').textContent}：${item.querySelector('strong').textContent.trim()}`);
 					});
 					section.querySelectorAll('.fitting-panel').forEach((panel) => {
 						lines.push('', panel.querySelector('.fitting-panel-title').textContent);
@@ -2224,7 +2231,7 @@
 						});
 					});
 					if (section.querySelector('.fitting-panel')) lines.push('', '負数＝その耳を下げる相対目安');
-					section.querySelectorAll('p').forEach((paragraph) => lines.push(indent(paragraph.textContent)));
+					section.querySelectorAll('p').forEach((paragraph) => lines.push(paragraph.textContent.trim()));
 				});
 				const disclaimer = root.querySelector('.memo-disclaimer');
 				if (disclaimer) lines.push('', '【注意事項】', disclaimer.textContent);
