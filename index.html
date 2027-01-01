@@ -2046,7 +2046,7 @@
 			}
 
 			function recordRating(rating) {
-				clearAdvanceTimer();
+				if (advanceTimer !== null) return;
 				AudioEngine.stop();
 				const tests = activeTests();
 				const test = tests[state.currentIndex];
@@ -2064,9 +2064,12 @@
 					state.retryTarget = null;
 					remeasured = true;
 				}
-				results[key] = state.mode === 'detail'
-					? { rating, anchorFrequency: test.anchorFrequency, inputDb: test.inputDb, frequency: test.frequency }
-					: { rating };
+				// 順送りで同じ回答を選び直したときは、保存済みの dB 差を残す。
+				if (remeasured || results[key]?.rating !== rating) {
+					results[key] = state.mode === 'detail'
+						? { rating, anchorFrequency: test.anchorFrequency, inputDb: test.inputDb, frequency: test.frequency }
+						: { rating };
+				}
 				saveState();
 				renderAll();
 				if (rating === 'uncomfortable') showToast(`${remeasured ? '測り直しました' : '記録しました'}。無理に続けないでください`);
