@@ -2231,7 +2231,7 @@
 						});
 					});
 					if (section.querySelector('.fitting-panel')) lines.push('', '負数＝その耳を下げる相対目安');
-					section.querySelectorAll('p').forEach((paragraph) => lines.push(paragraph.textContent.trim()));
+					section.querySelectorAll('p').forEach((paragraph) => lines.push(paragraph.textContent.trimEnd()));
 				});
 				const disclaimer = root.querySelector('.memo-disclaimer');
 				if (disclaimer) lines.push('', '【注意事項】', disclaimer.textContent);
