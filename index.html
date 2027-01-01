@@ -1740,9 +1740,7 @@
 					if (memoFrequencies.length > 3) fittingPanels.classList.add('expanded');
 					addFittingPanel(fittingPanels, 'left');
 					addFittingPanel(fittingPanels, 'right');
-					if (fittingPanels.querySelector('.rating-label')) {
-						add(findingsSection, 'p', 'fitting-caption', '左右共通の回答は両方の表に表示します。「—」は未測定です。');
-					}
+					add(findingsSection, 'p', 'fitting-caption', `「${RATINGS.inaudible}」「${RATINGS.uncomfortable}」は左右を区別せずに答えるため、両方の表に同じ回答を表示します。「—」は未測定です。`);
 					add(findingsSection, 'p', 'fitting-caption', 'G50 / G65 / G80は入力レベル相当です。「要測定」は左右差は記録済みですが、減衰量がまだない項目です。数値は補聴器設定値ではなく、補聴器へ入る前のアプリ入力信号の相対減衰量です。圧縮処理後の出力差とは一致しません。');
 				} else {
 					add(findingsSection, 'p', 'memo-good', 'まだ測定結果はありません。');
